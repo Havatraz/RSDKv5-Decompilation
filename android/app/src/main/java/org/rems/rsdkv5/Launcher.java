@@ -2,7 +2,6 @@
 package org.rems.rsdkv5;
 
 import android.Manifest;
-import android.app.Activity; 
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -48,7 +47,8 @@ public class Launcher extends AppCompatActivity {
             new AlertDialog.Builder(this)
                     .setTitle("Downloads folder not found")
                     .setMessage("Cannot find: " + GAME_FOLDER)
-                    .setPositiveButton("OK", (dialog, which) -> finish())
+                    .setPositiveButton("OK",
+                            (dialog, which) -> finish())
                     .setCancelable(false)
                     .show();
             return;
@@ -112,7 +112,8 @@ public class Launcher extends AppCompatActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode,
             String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        super.onRequestPermissionsResult(requestCode,
+                permissions, grantResults);
 
         if (requestCode == 100) {
             if (grantResults.length > 0
@@ -134,10 +135,11 @@ public class Launcher extends AppCompatActivity {
         if (!new File(folder, "Settings.ini").isFile()) {
             new AlertDialog.Builder(this)
                     .setTitle("Game data not found")
-                    .setMessage("The Downloads folder must contain the "
-                            + "compatible Sonic Mania game data, including "
-                            + "Settings.ini.")
-                    .setPositiveButton("OK", (dialog, which) -> finish())
+                    .setMessage("The Downloads folder must contain "
+                            + "compatible Sonic Mania game data, "
+                            + "including Settings.ini.")
+                    .setPositiveButton("OK",
+                            (dialog, which) -> finish())
                     .setCancelable(false)
                     .show();
             return;
