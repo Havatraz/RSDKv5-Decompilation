@@ -2,9 +2,11 @@
 package org.rems.rsdkv5;
 
 import static android.os.Build.VERSION.SDK_INT;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -95,8 +97,13 @@ public class RSDK extends GameActivity {
 
         try {
             File parent = logFile.getParentFile();
-            if (parent != null) parent.mkdirs();
-            if (!logFile.exists()) logFile.createNewFile();
+            if (parent != null) {
+                parent.mkdirs();
+            }
+
+            if (!logFile.exists()) {
+                logFile.createNewFile();
+            }
         } catch (IOException e) {
             Log.e("RSDKv5-J", "Cannot create log file.", e);
         }
@@ -191,12 +198,33 @@ public class RSDK extends GameActivity {
     }
 
     public static native byte[] nativeLoadFile(String file);
+
     public static native void nativeOnTouch(
             int fingerID, int action, float x, float y);
 
+    /*
+     * Resolve a game-relative path safely inside the game folder.
+     */
     private static File resolveFile(byte[] path) {
-        String relative = new String(path);
-        return new File(basePath, relative);
+        try {
+            String relative = new String(path, StandardCharsets.UTF_8);
+
+            File root = basePath.getCanonicalFile();
+            File target = new File(root, relative).getCanonicalFile();
+
+            if (!target.equals(root)
+                    && !target.getPath().startsWith(
+                            root.getPath() + File.separator)) {
+                throw new SecurityException(
+                        "Path outside game folder: " + relative);
+            }
+
+            return target;
+
+        } catch (IOException e) {
+            throw new IllegalArgumentException(
+                    "Invalid game path", e);
+        }
     }
 
     public int getFD(byte[] file, byte mode) {
@@ -205,7 +233,10 @@ public class RSDK extends GameActivity {
 
             if (mode != 'r') {
                 File parent = target.getParentFile();
-                if (parent != null) parent.mkdirs();
+
+                if (parent != null) {
+                    parent.mkdirs();
+                }
             }
 
             int flags;
@@ -214,11 +245,13 @@ public class RSDK extends GameActivity {
                 case 'r':
                     flags = ParcelFileDescriptor.MODE_READ_ONLY;
                     break;
+
                 case 'a':
                     flags = ParcelFileDescriptor.MODE_WRITE_ONLY
                             | ParcelFileDescriptor.MODE_CREATE
                             | ParcelFileDescriptor.MODE_APPEND;
                     break;
+
                 default:
                     flags = ParcelFileDescriptor.MODE_WRITE_ONLY
                             | ParcelFileDescriptor.MODE_CREATE
@@ -232,20 +265,23 @@ public class RSDK extends GameActivity {
             return descriptor.detachFd();
 
         } catch (Exception e) {
-            Log.e("RSDKv5-J", "Cannot open file: "
-                    + new String(file), e);
+            Log.e("RSDKv5-J",
+                    "Cannot open file: "
+                            + new String(file, StandardCharsets.UTF_8),
+                    e);
             return 0;
         }
     }
 
     public void writeLog(byte[] array, int priority) {
-        String message = new String(array);
+        String message = new String(array, StandardCharsets.UTF_8);
         Log.println(priority, "RSDKv5", message);
 
         try (FileOutputStream output =
                      new FileOutputStream(logFile, true)) {
             output.write(array);
             output.flush();
+
         } catch (Exception e) {
             Log.e("RSDKv5-J", "Cannot write log.", e);
         }
@@ -267,13 +303,16 @@ public class RSDK extends GameActivity {
         }
 
         List<String> output = new ArrayList<>();
-
         File[] files = directory.listFiles();
 
         if (files != null) {
+            String relative = new String(path, StandardCharsets.UTF_8);
+
             for (File file : files) {
                 if (file.isDirectory()) {
-                    output.add(new String(path) + "/" + file.getName());
+                    output.add(relative.isEmpty()
+                            ? file.getName()
+                            : relative + "/" + file.getName());
                 }
             }
         }
@@ -306,11 +345,12 @@ public class RSDK extends GameActivity {
                             pending.addLast(child);
                         }
                     }
+
                 } else {
                     String root = basePath.getAbsolutePath();
                     String full = file.getAbsolutePath();
 
-                    if (full.startsWith(root)) {
+                    if (full.startsWith(root + File.separator)) {
                         return full.substring(root.length() + 1);
                     }
                 }
@@ -321,7 +361,7 @@ public class RSDK extends GameActivity {
     }
 
     public String fsRecurseIter(byte[] path) {
-        String relative = new String(path);
+        String relative = new String(path, StandardCharsets.UTF_8);
 
         RecursiveIterator iterator = iterators.get(relative);
 
