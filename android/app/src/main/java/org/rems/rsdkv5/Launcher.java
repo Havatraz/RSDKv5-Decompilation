@@ -112,8 +112,8 @@ public class Launcher extends AppCompatActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode,
             String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode,
-                permissions, grantResults);
+        super.onRequestPermissionsResult(
+                requestCode, permissions, grantResults);
 
         if (requestCode == 100) {
             if (grantResults.length > 0
@@ -131,13 +131,13 @@ public class Launcher extends AppCompatActivity {
         if (gameStarted) return;
 
         File folder = refreshStore();
+        File gameData = new File(folder, "Data.rsdk");
 
-        if (!new File(folder, "Settings.ini").isFile()) {
+        if (!gameData.isFile()) {
             new AlertDialog.Builder(this)
                     .setTitle("Game data not found")
-                    .setMessage("The Downloads folder must contain "
-                            + "compatible Sonic Mania game data, "
-                            + "including Settings.ini.")
+                    .setMessage("Data.rsdk was not found in:\n"
+                            + folder.getAbsolutePath())
                     .setPositiveButton("OK",
                             (dialog, which) -> finish())
                     .setCancelable(false)
