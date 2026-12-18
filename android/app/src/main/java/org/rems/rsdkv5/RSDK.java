@@ -2,7 +2,6 @@
 package org.rems.rsdkv5;
 
 import static android.os.Build.VERSION.SDK_INT;
-
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
