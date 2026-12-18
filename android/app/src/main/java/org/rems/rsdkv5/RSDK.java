@@ -1,59 +1,45 @@
+
 package org.rems.rsdkv5;
 
 import static android.os.Build.VERSION.SDK_INT;
 
-import java.io.FileDescriptor;
-import java.io.FileNotFoundException;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
-import java.lang.reflect.Field;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.EmptyStackException;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Stack;
 
 import com.google.androidgamesdk.GameActivity;
 
-import android.content.ContentProviderClient;
-import android.content.ContentResolver;
-import android.content.res.AssetFileDescriptor;
-import android.database.Cursor;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
-import android.provider.DocumentsContract;
-import android.provider.DocumentsContract.Document;
 import android.util.Log;
 import android.view.MotionEvent;
-import android.view.SurfaceHolder;
-import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import android.widget.RelativeLayout;
 
-import androidx.annotation.NonNull;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
-import androidx.documentfile.provider.DocumentFile;
 
 public class RSDK extends GameActivity {
+
     static {
-        // https://developer.android.com/ndk/guides/cpp-support#shared_runtimes
         System.loadLibrary("c++_shared");
         System.loadLibrary("RetroEngine");
     }
 
-    private static Uri basePath = null;
-    private static OutputStream log = null;
-    private static String pathString = null;
-
-    private static ContentProviderClient cpc = null;
+    private static File basePath;
+    private static File logFile;
 
     private LoadingIcon loadingIcon;
+
+    private static final HashMap<String, RecursiveIterator> iterators =
+            new HashMap<>();
 
     public int pixWidth;
     public int pixHeight;
@@ -64,15 +50,15 @@ public class RSDK extends GameActivity {
     }
 
     private void hideSystemUI() {
-
         if (SDK_INT >= Build.VERSION_CODES.P) {
-            getWindow()
-                    .getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().getAttributes().layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
 
-        View decorView = getWindow().getDecorView();
-        WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(getWindow(),
-                decorView);
+        WindowInsetsControllerCompat controller =
+                new WindowInsetsControllerCompat(
+                        getWindow(), getWindow().getDecorView());
+
         controller.hide(WindowInsetsCompat.Type.systemBars());
         controller.hide(WindowInsetsCompat.Type.displayCutout());
         controller.setSystemBarsBehavior(
@@ -81,74 +67,69 @@ public class RSDK extends GameActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        if (basePath == null) {
-            if (getIntent().getData() != null) {
-                basePath = getIntent().getData();
-            } else
-                basePath = Launcher.refreshStore();
+        String folder = getIntent().getStringExtra("basePath");
 
-            if (basePath == null) {
-                Log.e("RSDKv5-J", "Base path file not found; game cannot be started standalone.");
-                setResult(RESULT_CANCELED);
-                finishActivity(RESULT_CANCELED);
-            }
+        if (folder != null) {
+            basePath = new File(folder);
+        } else {
+            basePath = Launcher.refreshStore();
         }
 
-        pathString = DocumentFile.fromTreeUri(getApplicationContext(), basePath).getUri().getEncodedPath()
-                + Uri.encode("/");
+        if (basePath == null || !basePath.isDirectory()) {
+            Log.e("RSDKv5-J", "Game folder not found.");
+            finish();
+            super.onCreate(savedInstanceState);
+            return;
+        }
 
+        logFile = new File(basePath, "log.txt");
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         hideSystemUI();
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+
+        getWindow().setFlags(
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        cpc = getContentResolver().acquireContentProviderClient(basePath.getAuthority());
+        getWindow().addFlags(
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         try {
-            ParcelFileDescriptor.adoptFd(getFD("log.txt".getBytes(), (byte)'a')).close();
+            File parent = logFile.getParentFile();
+            if (parent != null) parent.mkdirs();
+            if (!logFile.exists()) logFile.createNewFile();
         } catch (IOException e) {
-            e.printStackTrace();
-        }
-
-        try {
-            DocumentFile docfile = DocumentFile.fromTreeUri(this, basePath).findFile("log.txt");
-            Uri uri = docfile.getUri();
-
-            if (log == null)
-                log = getContentResolver().openOutputStream(uri, "wa");
-        } catch (FileNotFoundException e) {
-            e.printStackTrace();
+            Log.e("RSDKv5-J", "Cannot create log file.", e);
         }
 
         loadingIcon = new LoadingIcon(this, this);
+
         super.onCreate(savedInstanceState);
     }
 
     @Override
     protected void onCreateSurfaceView() {
-        this.mSurfaceView = new GameActivity.InputEnabledSurfaceView(this);
+        this.mSurfaceView =
+                new GameActivity.InputEnabledSurfaceView(this);
+
         FrameLayout frameLayout = new FrameLayout(this);
         this.contentViewId = ViewCompat.generateViewId();
         frameLayout.setId(this.contentViewId);
+
         frameLayout.addView(this.mSurfaceView);
         frameLayout.addView(loadingIcon);
-        this.setContentView(frameLayout);
+
+        setContentView(frameLayout);
         frameLayout.requestFocus();
+
         this.mSurfaceView.getHolder().addCallback(this);
-        ViewCompat.setOnApplyWindowInsetsListener(this.mSurfaceView, this);
+        ViewCompat.setOnApplyWindowInsetsListener(
+                this.mSurfaceView, this);
     }
 
     @Override
     protected void onDestroy() {
-        setResult(RESULT_OK);
-        try {
-            log.close();
-        } catch (Exception e) {
-        }
-        finishActivity(RESULT_OK);
-        cpc.close();
+        iterators.clear();
         super.onDestroy();
     }
 
@@ -161,8 +142,6 @@ public class RSDK extends GameActivity {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        // this is mostly stolen from sdl LOL
-        // this func survives android v3 because it's just easier to handle
         final int pointerCount = event.getPointerCount();
         int action = event.getActionMasked();
         int i = -1;
@@ -173,19 +152,17 @@ public class RSDK extends GameActivity {
                     int finger = event.getPointerId(i);
                     float x = event.getX(i) / mSurfaceView.getWidth();
                     float y = event.getY(i) / mSurfaceView.getHeight();
-
                     nativeOnTouch(finger, action, x, y);
                 }
                 break;
 
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_DOWN:
-                // Primary pointer up/down, the index is always zero
                 i = 0;
-                /* fallthrough */
+                // Fall through.
+
             case MotionEvent.ACTION_POINTER_UP:
-            case MotionEvent.ACTION_POINTER_DOWN: {
-                // Non primary pointer up/down
+            case MotionEvent.ACTION_POINTER_DOWN:
                 if (i == -1) {
                     i = event.getActionIndex();
                 }
@@ -195,20 +172,15 @@ public class RSDK extends GameActivity {
                 float y = event.getY(i) / mSurfaceView.getHeight();
 
                 nativeOnTouch(finger, action, x, y);
-            }
                 break;
 
             case MotionEvent.ACTION_CANCEL:
                 for (i = 0; i < pointerCount; i++) {
-                    int finger = event.getPointerId(i);
-                    float x = event.getX(i) / mSurfaceView.getWidth();
-                    float y = event.getY(i) / mSurfaceView.getHeight();
-
-                    nativeOnTouch(finger, MotionEvent.ACTION_UP, x, y);
+                    int id = event.getPointerId(i);
+                    float cx = event.getX(i) / mSurfaceView.getWidth();
+                    float cy = event.getY(i) / mSurfaceView.getHeight();
+                    nativeOnTouch(id, MotionEvent.ACTION_UP, cx, cy);
                 }
-                break;
-
-            default:
                 break;
         }
 
@@ -219,152 +191,159 @@ public class RSDK extends GameActivity {
         loadingIcon.loadAnimationFiles(waitSpinner);
     }
 
-    // public static native LoadingIcon.ImageInfo nativeLoadSheet(String image);
-
     public static native byte[] nativeLoadFile(String file);
-    public static native void nativeOnTouch(int fingerID, int action, float x, float y);
+    public static native void nativeOnTouch(
+            int fingerID, int action, float x, float y);
 
-    public int getFD(byte[] file, byte mode) {
-        String filepath = new String(file);
-        String useMode;
-        // long start = System.nanoTime();
-        switch (mode) {
-            case 'a':
-                useMode = "wa";
-                break;
-            case 'r':
-                useMode = "r";
-                break;
-            default:
-                useMode = "w";
-                break;
-        }
-        try {
-            Uri uri = basePath.buildUpon().encodedPath(pathString + Uri.encode(filepath)).build();
-
-            AssetFileDescriptor jFd = cpc.openAssetFile(uri, useMode);
-            int fd = jFd.getParcelFileDescriptor().dup().detachFd();
-            jFd.close();
-            // Log.d("RSDKv5-J", Long.toString(System.nanoTime() - start));
-            return fd;
-        } catch (Exception e) {
-            try {
-                if (!useMode.equals("r")) {
-                    if (Launcher.instance == null) {
-                        Log.w("RSDKv5-J",
-                                String.format("Cannot create file %s; game opened without launcher", filepath));
-                        return 0;
-                    }
-                    Uri uri = Launcher.instance.createFile(filepath);
-                    ParcelFileDescriptor parcel = getContentResolver().openFileDescriptor(uri, useMode);
-                    int fd = parcel.dup().detachFd();
-                    parcel.close();
-                    // Log.d("RSDKv5-J", Long.toString(System.nanoTime() - start));
-                    return fd;
-                }
-            } catch (Exception ex) {
-                ex.printStackTrace();
-            }
-        }
-        return 0;
+    private static File resolveFile(byte[] path) {
+        String relative = new String(path);
+        return new File(basePath, relative);
     }
 
-    public void writeLog(byte[] array, int as) {
-        Log.println(as, "RSDKv5", new String(array));
+    public int getFD(byte[] file, byte mode) {
         try {
-            log.write(array);
-            // log.write('\n');
-            log.flush();
+            File target = resolveFile(file);
+
+            if (mode != 'r') {
+                File parent = target.getParentFile();
+                if (parent != null) parent.mkdirs();
+            }
+
+            int flags;
+
+            switch (mode) {
+                case 'r':
+                    flags = ParcelFileDescriptor.MODE_READ_ONLY;
+                    break;
+                case 'a':
+                    flags = ParcelFileDescriptor.MODE_WRITE_ONLY
+                            | ParcelFileDescriptor.MODE_CREATE
+                            | ParcelFileDescriptor.MODE_APPEND;
+                    break;
+                default:
+                    flags = ParcelFileDescriptor.MODE_WRITE_ONLY
+                            | ParcelFileDescriptor.MODE_CREATE
+                            | ParcelFileDescriptor.MODE_TRUNCATE;
+                    break;
+            }
+
+            ParcelFileDescriptor descriptor =
+                    ParcelFileDescriptor.open(target, flags);
+
+            return descriptor.detachFd();
+
         } catch (Exception e) {
+            Log.e("RSDKv5-J", "Cannot open file: "
+                    + new String(file), e);
+            return 0;
+        }
+    }
+
+    public void writeLog(byte[] array, int priority) {
+        String message = new String(array);
+        Log.println(priority, "RSDKv5", message);
+
+        try (FileOutputStream output =
+                     new FileOutputStream(logFile, true)) {
+            output.write(array);
+            output.flush();
+        } catch (Exception e) {
+            Log.e("RSDKv5-J", "Cannot write log.", e);
         }
     }
 
     public boolean fsExists(byte[] path) {
-        Uri uri = basePath.buildUpon().encodedPath(pathString + Uri.encode(new String(path))).build();
-        return DocumentFile.fromSingleUri(getApplicationContext(), uri).exists();
+        return resolveFile(path).exists();
     }
 
     public boolean fsIsDir(byte[] path) {
-        Uri uri = basePath.buildUpon().encodedPath(pathString + Uri.encode(new String(path))).build();
-        return DocumentFile.fromSingleUri(getApplicationContext(), uri).isDirectory();
+        return resolveFile(path).isDirectory();
     }
 
     public String[] fsDirIter(byte[] path) {
-        Uri uri = basePath.buildUpon().encodedPath(pathString + Uri.encode(new String(path))).build();
-        DocumentFile dir = DocumentFile.fromTreeUri(getApplicationContext(), uri);
-        if (dir.isFile())
+        File directory = resolveFile(path);
+
+        if (!directory.isDirectory()) {
             return new String[0];
-        List<String> out = new ArrayList<String>();
-        for (DocumentFile file : dir.listFiles()) {
-            if (file.isDirectory())
-                out.add(new String(path) + "/" + file.getName());
         }
-        return out.toArray(new String[0]);
+
+        List<String> output = new ArrayList<>();
+
+        File[] files = directory.listFiles();
+
+        if (files != null) {
+            for (File file : files) {
+                if (file.isDirectory()) {
+                    output.add(new String(path) + "/" + file.getName());
+                }
+            }
+        }
+
+        return output.toArray(new String[0]);
     }
 
+    private static class RecursiveIterator {
+        private final ArrayDeque<File> pending = new ArrayDeque<>();
 
-    static class RecursiveIterator {
-        static HashMap<byte[], RecursiveIterator> iterators = new HashMap<>();
+        RecursiveIterator(File root) {
+            File[] children = root.listFiles();
 
-        String path;
-        Stack<Cursor> docs = new Stack<>();
-        Uri base;
-        ContentResolver resolver;
-
-        public RecursiveIterator(@NonNull ContentResolver resolver, String path, Uri uri) {
-            this.path = path;
-            base = uri;
-            this.resolver = resolver;
-            this.docs.add(resolver.query(
-                    DocumentsContract.buildChildDocumentsUriUsingTree(base,
-                            DocumentsContract.getDocumentId(base)
-                    ), new String[]{
-                            Document.COLUMN_DOCUMENT_ID,
-                            Document.COLUMN_MIME_TYPE
-                    }, null, null, null));
-        }
-
-        public static RecursiveIterator get(ContentResolver resolver, byte[] path, Uri uri) {
-            if (iterators.get(path) != null)
-                return iterators.get(path);
-            RecursiveIterator iter = new RecursiveIterator(resolver, new String(path), uri);
-            iterators.put(path, iter);
-            return iter;
-        }
-
-        public String next() {
-            Cursor c = null;
-            try {
-                c = docs.peek();
-                if (!c.moveToNext()) throw new NullPointerException();
-                Uri uri = DocumentsContract.buildDocumentUriUsingTree(base, c.getString(0));
-                if (c.getString(1).equals(Document.MIME_TYPE_DIR)) {
-                    docs.push(resolver.query(
-                            DocumentsContract.buildChildDocumentsUriUsingTree(
-                                    uri, DocumentsContract.getDocumentId(uri)
-                            ), new String[]{
-                                    Document.COLUMN_DOCUMENT_ID,
-                                    Document.COLUMN_MIME_TYPE
-                            }, null, null, null));
-                    return next();
+            if (children != null) {
+                for (File child : children) {
+                    pending.addLast(child);
                 }
-                String seg = uri.getLastPathSegment();
-                return seg.substring(seg.indexOf(path));
-            } catch (EmptyStackException e) {
-                iterators.remove(path.getBytes());
-                return null;
-            } catch (Exception e) {
-                c.close();
-                docs.pop();
-                return next();
             }
+        }
+
+        String next() {
+            while (!pending.isEmpty()) {
+                File file = pending.removeFirst();
+
+                if (file.isDirectory()) {
+                    File[] children = file.listFiles();
+
+                    if (children != null) {
+                        for (File child : children) {
+                            pending.addLast(child);
+                        }
+                    }
+                } else {
+                    String root = basePath.getAbsolutePath();
+                    String full = file.getAbsolutePath();
+
+                    if (full.startsWith(root)) {
+                        return full.substring(root.length() + 1);
+                    }
+                }
+            }
+
+            return null;
         }
     }
 
     public String fsRecurseIter(byte[] path) {
-        Uri uri = basePath.buildUpon().encodedPath(pathString + Uri.encode(new String(path))).build();
-        RecursiveIterator iter = RecursiveIterator.get(getContentResolver(), path, uri);
-        return iter.next();
+        String relative = new String(path);
+
+        RecursiveIterator iterator = iterators.get(relative);
+
+        if (iterator == null) {
+            File directory = resolveFile(path);
+
+            if (!directory.isDirectory()) {
+                return null;
+            }
+
+            iterator = new RecursiveIterator(directory);
+            iterators.put(relative, iterator);
+        }
+
+        String result = iterator.next();
+
+        if (result == null) {
+            iterators.remove(relative);
+        }
+
+        return result;
     }
 
     public void showLoadingIcon() {
