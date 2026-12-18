@@ -1,3 +1,4 @@
+
 using namespace RSDK;
 
 uint64_t connectedAxis = 0;
@@ -9,8 +10,10 @@ void RSDK::SKU::InputDevicePaddleboat::UpdateInput()
         this->activeState ^= 1;
         int32 changedButtons = ~this->inputState[activeState].buttonsDown & (this->inputState[activeState].buttonsDown ^ inputState->buttonsDown);
 
-        if (changedButtons)
+        if (changedButtons) {
+            PrintLog(PRINT_NORMAL, "GAMEPAD BUTTONS: 0x%08X", (unsigned int)inputState->buttonsDown);
             this->inactiveTimer[0] = 0;
+        }
         else
             ++this->inactiveTimer[0];
 
