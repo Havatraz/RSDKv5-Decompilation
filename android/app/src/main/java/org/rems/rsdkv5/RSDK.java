@@ -13,7 +13,6 @@ import java.util.HashMap;
 import java.util.List;
 
 import com.google.androidgamesdk.GameActivity;
-
 import android.os.Build;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
@@ -98,7 +97,6 @@ public class RSDK extends GameActivity {
 
         try {
             File parent = logFile.getParentFile();
-
             if (parent != null) {
                 parent.mkdirs();
             }
@@ -130,7 +128,6 @@ public class RSDK extends GameActivity {
 
         setContentView(frameLayout);
         frameLayout.requestFocus();
-
         this.mSurfaceView.getHolder().addCallback(this);
 
         ViewCompat.setOnApplyWindowInsetsListener(
@@ -155,6 +152,16 @@ public class RSDK extends GameActivity {
      * The original action and timing are preserved, including key-up.
      */
     private boolean dispatchMappedKeyEvent(KeyEvent original, int keyCode) {
+        return dispatchMappedKeyEvent(
+                original, keyCode, original.getSource());
+    }
+
+    /*
+     * Dispatch a mapped event using a specified input source.
+     */
+    private boolean dispatchMappedKeyEvent(
+            KeyEvent original, int keyCode, int source) {
+
         KeyEvent mappedEvent = new KeyEvent(
                 original.getDownTime(),
                 original.getEventTime(),
@@ -165,7 +172,7 @@ public class RSDK extends GameActivity {
                 original.getDeviceId(),
                 original.getScanCode(),
                 original.getFlags(),
-                original.getSource()
+                source
         );
 
         writeLog(
@@ -174,6 +181,7 @@ public class RSDK extends GameActivity {
                         + " -> "
                         + KeyEvent.keyCodeToString(keyCode)
                         + " action=" + original.getAction()
+                        + " source=0x" + Integer.toHexString(source)
                         + "\n").getBytes(StandardCharsets.UTF_8),
                 Log.INFO
         );
@@ -243,43 +251,69 @@ public class RSDK extends GameActivity {
                     secondKey = KeyEvent.KEYCODE_I;
                     break;
 
-                // D-pad Up: original Up + Numpad 8
+                // D-pad Up: original Up + keyboard Up + Numpad 8
                 case KeyEvent.KEYCODE_DPAD_UP:
                     firstKey = KeyEvent.KEYCODE_DPAD_UP;
                     secondKey = KeyEvent.KEYCODE_NUMPAD_8;
                     break;
 
-                // D-pad Down: original Down + Numpad 5
+                // D-pad Down: original Down + keyboard Down + Numpad 5
                 case KeyEvent.KEYCODE_DPAD_DOWN:
                     firstKey = KeyEvent.KEYCODE_DPAD_DOWN;
                     secondKey = KeyEvent.KEYCODE_NUMPAD_5;
                     break;
 
-                // D-pad Left: original Left + Numpad 4
+                // D-pad Left: original Left + keyboard Left + Numpad 4
                 case KeyEvent.KEYCODE_DPAD_LEFT:
                     firstKey = KeyEvent.KEYCODE_DPAD_LEFT;
                     secondKey = KeyEvent.KEYCODE_NUMPAD_4;
                     break;
 
-                // D-pad Right: original Right + Numpad 6
+                // D-pad Right: original Right + keyboard Right + Numpad 6
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
                     firstKey = KeyEvent.KEYCODE_DPAD_RIGHT;
                     secondKey = KeyEvent.KEYCODE_NUMPAD_6;
                     break;
 
-                // Physical Start -> Select
+                // Physical Start -> Enter (restored working mapping)
                 case 196:
-                    firstKey = KeyEvent.KEYCODE_BUTTON_SELECT;
-                    break;
-
-                // Physical Select -> Start (Enter)
-                // Assumes raw Select key code 197.
-                case 197:
                     firstKey = KeyEvent.KEYCODE_ENTER;
                     break;
             }
 
             if (firstKey != -1) {
+
+                // D-pad: preserve the original controller event,
+                // then send both mappings as keyboard events.
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP
+                        || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                        || keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                        || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+
+                    boolean controllerHandled =
+                            super.dispatchKeyEvent(event);
+
+                    boolean keyboardHandled =
+                            dispatchMappedKeyEvent(
+                                    event,
+                                    firstKey,
+                                    InputDevice.SOURCE_KEYBOARD);
+
+                    boolean secondHandled = false;
+
+                    if (secondKey != -1) {
+                        secondHandled = dispatchMappedKeyEvent(
+                                event,
+                                secondKey,
+                                InputDevice.SOURCE_KEYBOARD);
+                    }
+
+                    return controllerHandled
+                            || keyboardHandled
+                            || secondHandled;
+                }
+
+                // Face buttons and Start keep their existing event source.
                 boolean firstHandled =
                         dispatchMappedKeyEvent(event, firstKey);
 
@@ -308,7 +342,6 @@ public class RSDK extends GameActivity {
             case MotionEvent.ACTION_MOVE:
                 for (i = 0; i < pointerCount; i++) {
                     int finger = event.getPointerId(i);
-
                     float x = event.getX(i) / mSurfaceView.getWidth();
                     float y = event.getY(i) / mSurfaceView.getHeight();
 
@@ -465,7 +498,6 @@ public class RSDK extends GameActivity {
         List<String> output = new ArrayList<>();
 
         File[] files = directory.listFiles();
-
         if (files != null) {
             String relative = new String(path, StandardCharsets.UTF_8);
 
