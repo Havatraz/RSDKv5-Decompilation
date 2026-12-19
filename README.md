@@ -103,6 +103,83 @@ You can find the FAQ [here](./FAQ.md).
 
 # Special Thanks
 * [st×tic](https://github.com/stxticOVFL) for leading ModAPI development, porting to other platforms, general decompilation assistance, helping me fix bugs, tweaking up my sometimes sloppy code and generally being really helpful and fun to work with on this project
+
+
+
+---
+
+# Android TV Port – Development Progress
+
+This fork includes ongoing work to bring Sonic Mania to Android TV with USB gamepad support.
+
+## Platform Compatibility
+- Successfully tested on Google TV running Android 11.
+- Game launches and loads successfully.
+- Gameplay tested in Green Hill Zone, Act 1.
+- USB gamepad input recognized by the engine.
+
+## Game Data Location
+
+The game data must be placed in:
+
+`/storage/emulated/0/download`
+
+Required file:
+
+`/storage/emulated/0/download/Data.rsdk`
+
+The Android launcher checks for `Data.rsdk` before starting the game.
+
+## Android Launcher
+- Custom startup screen.
+- Multicolor SONIC MANIA title.
+- On-screen gamepad mapping guide.
+- Loading message.
+- Android storage permission handling.
+- Automatic game launch after storage access is granted.
+
+## USB Gamepad Support
+
+| Controller Button | Keyboard Mapping |
+|---|---|
+| Button 1 | A + J |
+| Button 2 | S + K |
+| Button 3 | W + U |
+| Button 4 | Q + I |
+| Start | Enter |
+| D-pad Up | Up + Numpad 8 |
+| D-pad Down | Down + Numpad 5 |
+| D-pad Left | Left + Numpad 4 |
+| D-pad Right | Right + Numpad 6 |
+
+- Original D-pad input preserved.
+- USB gamepad button remapping implemented.
+- Paddleboat input processing preserved.
+- Temporary diagnostic input logging removed.
+
+## Gameplay and Graphics
+- Game data successfully loaded.
+- Title screen reached.
+- Green Hill Zone, Act 1 tested.
+- Gamepad input confirmed during gameplay.
+- Enemy defeat events confirmed in engine logs.
+
+## Current Testing
+- Google TV 11 gameplay is working.
+- Extended stability testing is ongoing.
+- Monitoring for crashes during longer sessions.
+- Graphics initialization and missing-file warnings remain under observation.
+
+## Development Roadmap
+- [x] Build Android APK.
+- [x] Launch on Google TV 11.
+- [x] Load game data.
+- [x] Implement custom startup screen.
+- [x] Implement USB gamepad mapping.
+- [x] Test Green Hill Zone, Act 1.
+- [ ] Complete extended stability testing.
+- [ ] Investigate any remaining crashes.
+- [ ] Test additional Android TV devices.
 * [biscuitball425](https://github.com/biscuitball425) for making v5 and v5U assets with st×tic such as the header and icons
 * Everyone in the [Retro Engine Modding Server](https://dc.railgun.works/retroengine) for being supportive of me and for giving me a place to show off these things that I've found
 
