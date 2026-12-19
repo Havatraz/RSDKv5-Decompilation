@@ -292,9 +292,9 @@ bool AndroidKeyDownCallback(GameActivity *activity, const GameActivityKeyEvent *
     bool paddleboatHandled = Paddleboat_processGameActivityKeyInputEvent(event, sizeof(GameActivityKeyEvent));
 
     PrintLog(PRINT_NORMAL,
-             "INPUT TRACE DOWN: device=%d source=0x%X key=%d scan=%d paddleboat=%d",
+             "INPUT TRACE DOWN: device=%d source=0x%X key=%d paddleboat=%d",
              event->deviceId, (unsigned int)event->source,
-             event->keyCode, event->scanCode, paddleboatHandled ? 1 : 0);
+             event->keyCode, paddleboatHandled ? 1 : 0);
 
     if (paddleboatHandled)
         return true;
@@ -433,9 +433,9 @@ bool AndroidKeyUpCallback(GameActivity *activity, const GameActivityKeyEvent *ev
     bool paddleboatHandled = Paddleboat_processGameActivityKeyInputEvent(event, sizeof(GameActivityKeyEvent));
 
     PrintLog(PRINT_NORMAL,
-             "INPUT TRACE UP: device=%d source=0x%X key=%d scan=%d paddleboat=%d",
+             "INPUT TRACE UP: device=%d source=0x%X key=%d paddleboat=%d",
              event->deviceId, (unsigned int)event->source,
-             event->keyCode, event->scanCode, paddleboatHandled ? 1 : 0);
+             event->keyCode, paddleboatHandled ? 1 : 0);
 
     if (paddleboatHandled)
         return true;
