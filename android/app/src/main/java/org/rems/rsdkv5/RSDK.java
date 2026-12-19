@@ -20,6 +20,7 @@ import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.KeyEvent;
+import android.view.InputDevice;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 
@@ -146,7 +147,28 @@ public class RSDK extends GameActivity {
         hideSystemUI();
         super.onResume();
     }
+@Override
+public boolean dispatchKeyEvent(KeyEvent event) {
+    InputDevice device = InputDevice.getDevice(event.getDeviceId());
 
+    String deviceName = device != null ? device.getName() : "Unknown";
+    int vendorId = device != null ? device.getVendorId() : -1;
+    int productId = device != null ? device.getProductId() : -1;
+
+    String message =
+            "GAMEPAD EVENT: action=" + event.getAction()
+            + " keyCode=" + event.getKeyCode()
+            + " keyName=" + KeyEvent.keyCodeToString(event.getKeyCode())
+            + " scanCode=" + event.getScanCode()
+            + " device=" + deviceName
+            + " vendorID=" + vendorId
+            + " productID=" + productId
+            + "\n";
+
+    writeLog(message.getBytes(StandardCharsets.UTF_8), Log.INFO);
+
+    return super.dispatchKeyEvent(event);
+}
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         final int pointerCount = event.getPointerCount();
