@@ -147,28 +147,94 @@ public class RSDK extends GameActivity {
         hideSystemUI();
         super.onResume();
     }
-@Override
-public boolean dispatchKeyEvent(KeyEvent event) {
-    InputDevice device = InputDevice.getDevice(event.getDeviceId());
 
-    String deviceName = device != null ? device.getName() : "Unknown";
-    int vendorId = device != null ? device.getVendorId() : -1;
-    int productId = device != null ? device.getProductId() : -1;
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        InputDevice device = InputDevice.getDevice(event.getDeviceId());
 
-    String message =
-            "GAMEPAD EVENT: action=" + event.getAction()
-            + " keyCode=" + event.getKeyCode()
-            + " keyName=" + KeyEvent.keyCodeToString(event.getKeyCode())
-            + " scanCode=" + event.getScanCode()
-            + " device=" + deviceName
-            + " vendorID=" + vendorId
-            + " productID=" + productId
-            + "\n";
+        String deviceName = device != null ? device.getName() : "Unknown";
+        int vendorId = device != null ? device.getVendorId() : -1;
+        int productId = device != null ? device.getProductId() : -1;
 
-    writeLog(message.getBytes(StandardCharsets.UTF_8), Log.INFO);
+        String message =
+                "GAMEPAD EVENT: action=" + event.getAction()
+                + " keyCode=" + event.getKeyCode()
+                + " keyName=" + KeyEvent.keyCodeToString(event.getKeyCode())
+                + " scanCode=" + event.getScanCode()
+                + " device=" + deviceName
+                + " vendorID=" + vendorId
+                + " productID=" + productId
+                + "\n";
 
-    return super.dispatchKeyEvent(event);
-}
+        writeLog(message.getBytes(StandardCharsets.UTF_8), Log.INFO);
+
+        // Only remap the identified USB controller.
+        if (vendorId == 2064 && productId == 1) {
+
+            int scanCode = event.getScanCode();
+
+            // Filter duplicate DPAD_CENTER events for mapped buttons.
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER
+                    && ((scanCode >= 288 && scanCode <= 291)
+                    || scanCode == 296)) {
+                return true;
+            }
+
+            int mappedKeyCode = event.getKeyCode();
+
+            // Map face buttons and Start.
+            switch (event.getKeyCode()) {
+                case 188: // Button 1 - Top -> Y
+                    mappedKeyCode = KeyEvent.KEYCODE_BUTTON_Y;
+                    break;
+
+                case 189: // Button 2 - Right -> B
+                    mappedKeyCode = KeyEvent.KEYCODE_BUTTON_B;
+                    break;
+
+                case 190: // Button 3 - Bottom -> A
+                    mappedKeyCode = KeyEvent.KEYCODE_BUTTON_A;
+                    break;
+
+                case 191: // Button 4 - Left -> X
+                    mappedKeyCode = KeyEvent.KEYCODE_BUTTON_X;
+                    break;
+
+                case 196: // Button 9 -> Start
+                    mappedKeyCode = KeyEvent.KEYCODE_BUTTON_START;
+                    break;
+            }
+
+            if (mappedKeyCode != event.getKeyCode()) {
+                KeyEvent mappedEvent = new KeyEvent(
+                        event.getDownTime(),
+                        event.getEventTime(),
+                        event.getAction(),
+                        mappedKeyCode,
+                        event.getRepeatCount(),
+                        event.getMetaState(),
+                        event.getDeviceId(),
+                        event.getScanCode(),
+                        event.getFlags(),
+                        event.getSource()
+                );
+
+                writeLog(
+                        ("GAMEPAD REMAP: "
+                                + KeyEvent.keyCodeToString(event.getKeyCode())
+                                + " -> "
+                                + KeyEvent.keyCodeToString(mappedKeyCode)
+                                + "\n").getBytes(StandardCharsets.UTF_8),
+                        Log.INFO
+                );
+
+                return super.dispatchKeyEvent(mappedEvent);
+            }
+        }
+
+        return super.dispatchKeyEvent(event);
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         final int pointerCount = event.getPointerCount();
