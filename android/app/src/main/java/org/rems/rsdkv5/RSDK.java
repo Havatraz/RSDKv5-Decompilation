@@ -13,7 +13,6 @@ import java.util.HashMap;
 import java.util.List;
 
 import com.google.androidgamesdk.GameActivity;
-
 import android.os.Build;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
@@ -30,7 +29,6 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 public class RSDK extends GameActivity {
-
     static {
         System.loadLibrary("c++_shared");
         System.loadLibrary("RetroEngine");
@@ -61,7 +59,6 @@ public class RSDK extends GameActivity {
         WindowInsetsControllerCompat controller =
                 new WindowInsetsControllerCompat(
                         getWindow(), getWindow().getDecorView());
-
         controller.hide(WindowInsetsCompat.Type.systemBars());
         controller.hide(WindowInsetsCompat.Type.displayCutout());
         controller.setSystemBarsBehavior(
@@ -71,7 +68,6 @@ public class RSDK extends GameActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         String folder = getIntent().getStringExtra("basePath");
-
         if (folder != null) {
             basePath = new File(folder);
         } else {
@@ -89,7 +85,6 @@ public class RSDK extends GameActivity {
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         hideSystemUI();
-
         getWindow().setFlags(
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
@@ -102,7 +97,6 @@ public class RSDK extends GameActivity {
             if (parent != null) {
                 parent.mkdirs();
             }
-
             if (!logFile.exists()) {
                 logFile.createNewFile();
             }
@@ -119,7 +113,6 @@ public class RSDK extends GameActivity {
     protected void onCreateSurfaceView() {
         this.mSurfaceView =
                 new GameActivity.InputEnabledSurfaceView(this);
-
         FrameLayout frameLayout = new FrameLayout(this);
         this.contentViewId = ViewCompat.generateViewId();
         frameLayout.setId(this.contentViewId);
@@ -151,7 +144,6 @@ public class RSDK extends GameActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         InputDevice device = InputDevice.getDevice(event.getDeviceId());
-
         String deviceName = device != null ? device.getName() : "Unknown";
         int vendorId = device != null ? device.getVendorId() : -1;
         int productId = device != null ? device.getProductId() : -1;
@@ -182,26 +174,26 @@ public class RSDK extends GameActivity {
 
             int mappedKeyCode = event.getKeyCode();
 
-            // Map face buttons and Start.
+            // Convert USB gamepad buttons into keyboard inputs.
             switch (event.getKeyCode()) {
-                case 188: // Button 1 - Top -> Y
-                    mappedKeyCode = KeyEvent.KEYCODE_BUTTON_Y;
+                case 188: // Button 1 - Top -> A
+                    mappedKeyCode = KeyEvent.KEYCODE_A;
                     break;
 
-                case 189: // Button 2 - Right -> B
-                    mappedKeyCode = KeyEvent.KEYCODE_BUTTON_B;
+                case 189: // Button 2 - Right -> S
+                    mappedKeyCode = KeyEvent.KEYCODE_S;
                     break;
 
-                case 190: // Button 3 - Bottom -> A
-                    mappedKeyCode = KeyEvent.KEYCODE_BUTTON_A;
+                case 190: // Button 3 - Bottom -> W
+                    mappedKeyCode = KeyEvent.KEYCODE_W;
                     break;
 
-                case 191: // Button 4 - Left -> X
-                    mappedKeyCode = KeyEvent.KEYCODE_BUTTON_X;
+                case 191: // Button 4 - Left -> Q
+                    mappedKeyCode = KeyEvent.KEYCODE_Q;
                     break;
 
-                case 196: // Button 9 -> Start
-                    mappedKeyCode = KeyEvent.KEYCODE_BUTTON_START;
+                case 196: // Button 9 -> Enter
+                    mappedKeyCode = KeyEvent.KEYCODE_ENTER;
                     break;
             }
 
