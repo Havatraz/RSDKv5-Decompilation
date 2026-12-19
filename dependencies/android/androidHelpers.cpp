@@ -40,16 +40,18 @@ struct JNISetup *GetJNISetup()
     }
     return &_jni_setup;
 }
+
 FileIO *fOpen(const char *path, const char *mode)
 {
     app->activity->vm->AttachCurrentThread(&_jni_setup.env, NULL);
     jbyteArray jpath = _jni_setup.env->NewByteArray(strlen(path));
     _jni_setup.env->SetByteArrayRegion(jpath, 0, strlen(path), (jbyte*)path);
-    int fd        = _jni_setup.env->CallIntMethod(_jni_setup.thiz, getFD, jpath, mode[0]);
+    int fd = _jni_setup.env->CallIntMethod(_jni_setup.thiz, getFD, jpath, mode[0]);
     if (!fd)
         return NULL;
     return fdopen(fd, mode);
 }
+
 /*
 int fSeek(FileIO* file, long offset, int whence) {
     return fseek(file, offset, whence);
@@ -58,6 +60,7 @@ int fSeek(FileIO* file, long offset, int whence) {
 int fTell(FileIO* file) {
     return ftell(file);
 }//*/
+
 int32 AndroidToWinAPIMappings(int32 mapping)
 {
     switch (mapping) {
@@ -127,7 +130,7 @@ int32 AndroidToWinAPIMappings(int32 mapping)
         case AKEYCODE_PAGE_UP: return VK_PRIOR;
         case AKEYCODE_PAGE_DOWN: return VK_NEXT;
         case AKEYCODE_ESCAPE: return VK_ESCAPE;
-        case AKEYCODE_DEL: return VK_BACK; // ???????????? i hate android
+        case AKEYCODE_DEL: return VK_BACK;
         case AKEYCODE_FORWARD_DEL: return VK_DELETE;
         case AKEYCODE_CTRL_LEFT: return VK_LCONTROL;
         case AKEYCODE_CTRL_RIGHT: return VK_RCONTROL;
@@ -175,15 +178,16 @@ int32 AndroidToWinAPIMappings(int32 mapping)
         case AKEYCODE_HELP: return VK_HELP;
     }
 }
+
 JNIEXPORT void JNICALL jnifunc(nativeOnTouch, RSDK, jint finger, jint action, jfloat x, jfloat y)
 {
     if (finger > 0x10)
-        return; // nah cause how tf
+        return;
 
     bool32 down = (action == AMOTION_EVENT_ACTION_DOWN) || (action == AMOTION_EVENT_ACTION_MOVE) || (action == AMOTION_EVENT_ACTION_POINTER_DOWN);
     if (down) {
-        touchInfo.x[finger]    = x;
-        touchInfo.y[finger]    = y;
+        touchInfo.x[finger] = x;
+        touchInfo.y[finger] = y;
         touchInfo.down[finger] = true;
         if (touchInfo.count < finger + 1)
             touchInfo.count = finger + 1;
@@ -198,6 +202,7 @@ JNIEXPORT void JNICALL jnifunc(nativeOnTouch, RSDK, jint finger, jint action, jf
         }
     }
 }
+
 JNIEXPORT jbyteArray JNICALL jnifunc(nativeLoadFile, RSDK, jstring file) {
     const char* path = env->GetStringUTFChars(file, NULL);
     FileInfo info;
@@ -214,6 +219,7 @@ JNIEXPORT jbyteArray JNICALL jnifunc(nativeLoadFile, RSDK, jstring file) {
     env->ReleaseStringUTFChars(file, path);
     return NULL;
 }
+
 void ShowLoadingIcon() {
     auto* jni = GetJNISetup();
     jni->env->CallVoidMethod(jni->thiz, showLoading);
@@ -223,6 +229,7 @@ void HideLoadingIcon() {
     auto* jni = GetJNISetup();
     jni->env->CallVoidMethod(jni->thiz, hideLoading);
 }
+
 void SetLoadingIcon() {
     auto* jni = GetJNISetup();
     // cheating time
@@ -243,9 +250,9 @@ void AndroidCommandCallback(android_app *app, int32 cmd)
         case APP_CMD_WINDOW_RESIZED:
         case APP_CMD_CONFIG_CHANGED:
         case APP_CMD_TERM_WINDOW:
-            videoSettings.windowState   = WINDOWSTATE_INACTIVE;
+            videoSettings.windowState = WINDOWSTATE_INACTIVE;
             RenderDevice::isInitialized = false;
-            RenderDevice::window        = app->window;
+            RenderDevice::window = app->window;
 #if RETRO_REV02
             if (SKU::userCore)
                 SKU::userCore->focusState = 1;
@@ -265,23 +272,9 @@ void AndroidCommandCallback(android_app *app, int32 cmd)
             break;
         case APP_CMD_STOP: Paddleboat_onStop(GetJNISetup()->env); break;
         case APP_CMD_START: Paddleboat_onStart(GetJNISetup()->env); break;
-        case APP_CMD_GAINED_FOCUS: /*
-#if RETRO_REV02
-            if (SKU::userCore)
-                SKU::userCore->focusState = 0;
-#else
-            engine.focusState |= 1;
-#endif
-            videoSettings.windowState = WINDOWSTATE_ACTIVE;//*/
+        case APP_CMD_GAINED_FOCUS:
             break;
-        case APP_CMD_LOST_FOCUS: /*
-#if RETRO_REV02
-            if (SKU::userCore)
-                SKU::userCore->focusState = 1;
-#else
-            engine.focusState &= (~1);
-#endif
-            videoSettings.windowState = WINDOWSTATE_INACTIVE; //*/
+        case APP_CMD_LOST_FOCUS:
             break;
         default: break;
     }
@@ -289,14 +282,7 @@ void AndroidCommandCallback(android_app *app, int32 cmd)
 
 bool AndroidKeyDownCallback(GameActivity *activity, const GameActivityKeyEvent *event)
 {
-    bool paddleboatHandled = Paddleboat_processGameActivityKeyInputEvent(event, sizeof(GameActivityKeyEvent));
-
-    PrintLog(PRINT_NORMAL,
-             "INPUT TRACE DOWN: device=%d source=0x%X key=%d paddleboat=%d",
-             event->deviceId, (unsigned int)event->source,
-             event->keyCode, paddleboatHandled ? 1 : 0);
-
-    if (paddleboatHandled)
+    if (Paddleboat_processGameActivityKeyInputEvent(event, sizeof(GameActivityKeyEvent)))
         return true;
 
     int32 keycode = event->keyCode;
@@ -319,6 +305,7 @@ bool AndroidKeyDownCallback(GameActivity *activity, const GameActivityKeyEvent *
                 return true;
             }
             return false;
+
         case AKEYCODE_ESCAPE:
             if (engine.devMenu) {
 #if RETRO_REV0U
@@ -339,6 +326,7 @@ bool AndroidKeyDownCallback(GameActivity *activity, const GameActivityKeyEvent *
             RSDK::SKU::specialKeyStates[0] = true;
 #endif
             return true;
+
 #if !RETRO_USE_ORIGINAL_CODE
         case AKEYCODE_F1:
             sceneInfo.listPos--;
@@ -351,6 +339,7 @@ bool AndroidKeyDownCallback(GameActivity *activity, const GameActivityKeyEvent *
             }
             LoadScene();
             return true;
+
         case AKEYCODE_F2:
             sceneInfo.listPos++;
             if (sceneInfo.listPos >= sceneInfo.listCategory[sceneInfo.activeCategory].sceneOffsetEnd) {
@@ -368,9 +357,9 @@ bool AndroidKeyDownCallback(GameActivity *activity, const GameActivityKeyEvent *
             if (userShaderCount)
                 videoSettings.shaderID = (videoSettings.shaderID + 1) % userShaderCount;
             return true;
+
 #if !RETRO_USE_ORIGINAL_CODE
         case AKEYCODE_F5:
-            // Quick-Reload
             LoadScene();
             return true;
 
@@ -383,6 +372,7 @@ bool AndroidKeyDownCallback(GameActivity *activity, const GameActivityKeyEvent *
             if (engine.devMenu && videoSettings.screenCount < SCREEN_COUNT)
                 videoSettings.screenCount++;
             return true;
+
         case AKEYCODE_F9:
             if (engine.devMenu)
                 showHitboxes ^= 1;
@@ -393,15 +383,18 @@ bool AndroidKeyDownCallback(GameActivity *activity, const GameActivityKeyEvent *
                 engine.showPaletteOverlay ^= 1;
             return true;
 #endif
+
         case AKEYCODE_DEL:
             if (engine.devMenu)
                 engine.gameSpeed = engine.fastForwardSpeed;
             return true;
+
         case AKEYCODE_F11:
         case AKEYCODE_INSERT:
             if (engine.devMenu)
                 engine.frameStep = true;
             return true;
+
         case AKEYCODE_F12:
         case AKEYCODE_BREAK:
             if (engine.devMenu) {
@@ -430,14 +423,7 @@ bool AndroidKeyDownCallback(GameActivity *activity, const GameActivityKeyEvent *
 
 bool AndroidKeyUpCallback(GameActivity *activity, const GameActivityKeyEvent *event)
 {
-    bool paddleboatHandled = Paddleboat_processGameActivityKeyInputEvent(event, sizeof(GameActivityKeyEvent));
-
-    PrintLog(PRINT_NORMAL,
-             "INPUT TRACE UP: device=%d source=0x%X key=%d paddleboat=%d",
-             event->deviceId, (unsigned int)event->source,
-             event->keyCode, paddleboatHandled ? 1 : 0);
-
-    if (paddleboatHandled)
+    if (Paddleboat_processGameActivityKeyInputEvent(event, sizeof(GameActivityKeyEvent)))
         return true;
 
     int32 keycode = event->keyCode;
@@ -450,11 +436,15 @@ bool AndroidKeyUpCallback(GameActivity *activity, const GameActivityKeyEvent *ev
             SKU::ClearKeyState(AndroidToWinAPIMappings(keycode));
 #endif
             return true;
+
 #if !RETRO_REV02 && RETRO_INPUTDEVICE_KEYBOARD
         case AKEYCODE_ESCAPE: RSDK::SKU::specialKeyStates[0] = false; return true;
         case AKEYCODE_ENTER: RSDK::SKU::specialKeyStates[1] = false; return true;
 #endif
-        case AKEYCODE_DEL: engine.gameSpeed = 1; return true;
+
+        case AKEYCODE_DEL:
+            engine.gameSpeed = 1;
+            return true;
     }
     return false;
 }
