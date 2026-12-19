@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 
 import com.google.androidgamesdk.GameActivity;
+
 import android.os.Build;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
@@ -59,6 +60,7 @@ public class RSDK extends GameActivity {
         WindowInsetsControllerCompat controller =
                 new WindowInsetsControllerCompat(
                         getWindow(), getWindow().getDecorView());
+
         controller.hide(WindowInsetsCompat.Type.systemBars());
         controller.hide(WindowInsetsCompat.Type.displayCutout());
         controller.setSystemBarsBehavior(
@@ -68,6 +70,7 @@ public class RSDK extends GameActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         String folder = getIntent().getStringExtra("basePath");
+
         if (folder != null) {
             basePath = new File(folder);
         } else {
@@ -85,6 +88,7 @@ public class RSDK extends GameActivity {
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         hideSystemUI();
+
         getWindow().setFlags(
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
@@ -94,9 +98,11 @@ public class RSDK extends GameActivity {
 
         try {
             File parent = logFile.getParentFile();
+
             if (parent != null) {
                 parent.mkdirs();
             }
+
             if (!logFile.exists()) {
                 logFile.createNewFile();
             }
@@ -113,7 +119,9 @@ public class RSDK extends GameActivity {
     protected void onCreateSurfaceView() {
         this.mSurfaceView =
                 new GameActivity.InputEnabledSurfaceView(this);
+
         FrameLayout frameLayout = new FrameLayout(this);
+
         this.contentViewId = ViewCompat.generateViewId();
         frameLayout.setId(this.contentViewId);
 
@@ -124,6 +132,7 @@ public class RSDK extends GameActivity {
         frameLayout.requestFocus();
 
         this.mSurfaceView.getHolder().addCallback(this);
+
         ViewCompat.setOnApplyWindowInsetsListener(
                 this.mSurfaceView, this);
     }
@@ -141,9 +150,41 @@ public class RSDK extends GameActivity {
         super.onResume();
     }
 
+    /*
+     * Dispatch a copy of the original event with a different key code.
+     * The original action and timing are preserved, including key-up.
+     */
+    private boolean dispatchMappedKeyEvent(KeyEvent original, int keyCode) {
+        KeyEvent mappedEvent = new KeyEvent(
+                original.getDownTime(),
+                original.getEventTime(),
+                original.getAction(),
+                keyCode,
+                original.getRepeatCount(),
+                original.getMetaState(),
+                original.getDeviceId(),
+                original.getScanCode(),
+                original.getFlags(),
+                original.getSource()
+        );
+
+        writeLog(
+                ("GAMEPAD REMAP: "
+                        + KeyEvent.keyCodeToString(original.getKeyCode())
+                        + " -> "
+                        + KeyEvent.keyCodeToString(keyCode)
+                        + " action=" + original.getAction()
+                        + "\n").getBytes(StandardCharsets.UTF_8),
+                Log.INFO
+        );
+
+        return super.dispatchKeyEvent(mappedEvent);
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         InputDevice device = InputDevice.getDevice(event.getDeviceId());
+
         String deviceName = device != null ? device.getName() : "Unknown";
         int vendorId = device != null ? device.getVendorId() : -1;
         int productId = device != null ? device.getProductId() : -1;
@@ -162,65 +203,94 @@ public class RSDK extends GameActivity {
 
         // Only remap the identified USB controller.
         if (vendorId == 2064 && productId == 1) {
-
             int scanCode = event.getScanCode();
+            int keyCode = event.getKeyCode();
 
             // Filter duplicate DPAD_CENTER events for mapped buttons.
-            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER
+            if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
                     && ((scanCode >= 288 && scanCode <= 291)
-                    || scanCode == 296)) {
+                    || scanCode == 296
+                    || scanCode == 297)) {
                 return true;
             }
 
-            int mappedKeyCode = event.getKeyCode();
+            int firstKey = -1;
+            int secondKey = -1;
 
-            // Convert USB gamepad buttons into keyboard inputs.
-            switch (event.getKeyCode()) {
-                case 188: // Button 1 - Top -> A
-                    mappedKeyCode = KeyEvent.KEYCODE_A;
+            switch (keyCode) {
+
+                // Button 1: A + J
+                case 188:
+                    firstKey = KeyEvent.KEYCODE_A;
+                    secondKey = KeyEvent.KEYCODE_J;
                     break;
 
-                case 189: // Button 2 - Right -> S
-                    mappedKeyCode = KeyEvent.KEYCODE_S;
+                // Button 2: S + K
+                case 189:
+                    firstKey = KeyEvent.KEYCODE_S;
+                    secondKey = KeyEvent.KEYCODE_K;
                     break;
 
-                case 190: // Button 3 - Bottom -> W
-                    mappedKeyCode = KeyEvent.KEYCODE_W;
+                // Button 3: W + U
+                case 190:
+                    firstKey = KeyEvent.KEYCODE_W;
+                    secondKey = KeyEvent.KEYCODE_U;
                     break;
 
-                case 191: // Button 4 - Left -> Q
-                    mappedKeyCode = KeyEvent.KEYCODE_Q;
+                // Button 4: Q + I
+                case 191:
+                    firstKey = KeyEvent.KEYCODE_Q;
+                    secondKey = KeyEvent.KEYCODE_I;
                     break;
 
-                case 196: // Button 9 -> Enter
-                    mappedKeyCode = KeyEvent.KEYCODE_ENTER;
+                // D-pad Up: original Up + Numpad 8
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    firstKey = KeyEvent.KEYCODE_DPAD_UP;
+                    secondKey = KeyEvent.KEYCODE_NUMPAD_8;
+                    break;
+
+                // D-pad Down: original Down + Numpad 5
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    firstKey = KeyEvent.KEYCODE_DPAD_DOWN;
+                    secondKey = KeyEvent.KEYCODE_NUMPAD_5;
+                    break;
+
+                // D-pad Left: original Left + Numpad 4
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                    firstKey = KeyEvent.KEYCODE_DPAD_LEFT;
+                    secondKey = KeyEvent.KEYCODE_NUMPAD_4;
+                    break;
+
+                // D-pad Right: original Right + Numpad 6
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    firstKey = KeyEvent.KEYCODE_DPAD_RIGHT;
+                    secondKey = KeyEvent.KEYCODE_NUMPAD_6;
+                    break;
+
+                // Physical Start -> Select
+                case 196:
+                    firstKey = KeyEvent.KEYCODE_BUTTON_SELECT;
+                    break;
+
+                // Physical Select -> Start (Enter)
+                // Assumes raw Select key code 197.
+                case 197:
+                    firstKey = KeyEvent.KEYCODE_ENTER;
                     break;
             }
 
-            if (mappedKeyCode != event.getKeyCode()) {
-                KeyEvent mappedEvent = new KeyEvent(
-                        event.getDownTime(),
-                        event.getEventTime(),
-                        event.getAction(),
-                        mappedKeyCode,
-                        event.getRepeatCount(),
-                        event.getMetaState(),
-                        event.getDeviceId(),
-                        event.getScanCode(),
-                        event.getFlags(),
-                        event.getSource()
-                );
+            if (firstKey != -1) {
+                boolean firstHandled =
+                        dispatchMappedKeyEvent(event, firstKey);
 
-                writeLog(
-                        ("GAMEPAD REMAP: "
-                                + KeyEvent.keyCodeToString(event.getKeyCode())
-                                + " -> "
-                                + KeyEvent.keyCodeToString(mappedKeyCode)
-                                + "\n").getBytes(StandardCharsets.UTF_8),
-                        Log.INFO
-                );
+                if (secondKey != -1) {
+                    boolean secondHandled =
+                            dispatchMappedKeyEvent(event, secondKey);
 
-                return super.dispatchKeyEvent(mappedEvent);
+                    return firstHandled || secondHandled;
+                }
+
+                return firstHandled;
             }
         }
 
@@ -230,6 +300,7 @@ public class RSDK extends GameActivity {
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         final int pointerCount = event.getPointerCount();
+
         int action = event.getActionMasked();
         int i = -1;
 
@@ -237,8 +308,10 @@ public class RSDK extends GameActivity {
             case MotionEvent.ACTION_MOVE:
                 for (i = 0; i < pointerCount; i++) {
                     int finger = event.getPointerId(i);
+
                     float x = event.getX(i) / mSurfaceView.getWidth();
                     float y = event.getY(i) / mSurfaceView.getHeight();
+
                     nativeOnTouch(finger, action, x, y);
                 }
                 break;
@@ -255,6 +328,7 @@ public class RSDK extends GameActivity {
                 }
 
                 int finger = event.getPointerId(i);
+
                 float x = event.getX(i) / mSurfaceView.getWidth();
                 float y = event.getY(i) / mSurfaceView.getHeight();
 
@@ -264,8 +338,10 @@ public class RSDK extends GameActivity {
             case MotionEvent.ACTION_CANCEL:
                 for (i = 0; i < pointerCount; i++) {
                     int id = event.getPointerId(i);
+
                     float cx = event.getX(i) / mSurfaceView.getWidth();
                     float cy = event.getY(i) / mSurfaceView.getHeight();
+
                     nativeOnTouch(id, MotionEvent.ACTION_UP, cx, cy);
                 }
                 break;
@@ -350,16 +426,19 @@ public class RSDK extends GameActivity {
                     "Cannot open file: "
                             + new String(file, StandardCharsets.UTF_8),
                     e);
+
             return 0;
         }
     }
 
     public void writeLog(byte[] array, int priority) {
         String message = new String(array, StandardCharsets.UTF_8);
+
         Log.println(priority, "RSDKv5", message);
 
         try (FileOutputStream output =
                      new FileOutputStream(logFile, true)) {
+
             output.write(array);
             output.flush();
 
@@ -384,6 +463,7 @@ public class RSDK extends GameActivity {
         }
 
         List<String> output = new ArrayList<>();
+
         File[] files = directory.listFiles();
 
         if (files != null) {
