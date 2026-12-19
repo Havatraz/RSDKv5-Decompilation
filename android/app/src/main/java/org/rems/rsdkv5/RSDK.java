@@ -175,17 +175,6 @@ public class RSDK extends GameActivity {
                 source
         );
 
-        writeLog(
-                ("GAMEPAD REMAP: "
-                        + KeyEvent.keyCodeToString(original.getKeyCode())
-                        + " -> "
-                        + KeyEvent.keyCodeToString(keyCode)
-                        + " action=" + original.getAction()
-                        + " source=0x" + Integer.toHexString(source)
-                        + "\n").getBytes(StandardCharsets.UTF_8),
-                Log.INFO
-        );
-
         return super.dispatchKeyEvent(mappedEvent);
     }
 
@@ -193,21 +182,8 @@ public class RSDK extends GameActivity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         InputDevice device = InputDevice.getDevice(event.getDeviceId());
 
-        String deviceName = device != null ? device.getName() : "Unknown";
         int vendorId = device != null ? device.getVendorId() : -1;
         int productId = device != null ? device.getProductId() : -1;
-
-        String message =
-                "GAMEPAD EVENT: action=" + event.getAction()
-                + " keyCode=" + event.getKeyCode()
-                + " keyName=" + KeyEvent.keyCodeToString(event.getKeyCode())
-                + " scanCode=" + event.getScanCode()
-                + " device=" + deviceName
-                + " vendorID=" + vendorId
-                + " productID=" + productId
-                + "\n";
-
-        writeLog(message.getBytes(StandardCharsets.UTF_8), Log.INFO);
 
         // Only remap the identified USB controller.
         if (vendorId == 2064 && productId == 1) {
@@ -275,7 +251,7 @@ public class RSDK extends GameActivity {
                     secondKey = KeyEvent.KEYCODE_NUMPAD_6;
                     break;
 
-                // Physical Start -> Enter (restored working mapping)
+                // Physical Start -> Enter
                 case 196:
                     firstKey = KeyEvent.KEYCODE_ENTER;
                     break;
